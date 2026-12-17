@@ -1,0 +1,78 @@
+{
+  "question": "Can a learned latent operation produce the effects of disconnecting a selected pair across new configurations?",
+  "status": "Frozen before final test generation. Validation-only development complete.",
+  "system": "Four 2D anchored masses with two randomly selected disjoint axial spring links; linearized dynamics depend on geometric spring directions.",
+  "perception": "64x64 RGB Gaussian images, fixed known four-color correspondence, pixel-only centroid extraction. This is scaffolded perception, not entity discovery.",
+  "inputs": "History of image-derived centers and displacements and commanded actuator location/force; query image-derived centers and commanded force; selected visible color pair for edits. No simulator mass, stiffness, graph or true coordinates enter networks.",
+  "inductive_bias": "A learned history embedding and learned configuration-conditioned response matrices. Decoder is linear in commanded force, matching this linear simulator. No analytic dynamics or physical-parameter latent coordinates.",
+  "data": {
+    "train_worlds": 1024,
+    "validation_worlds": 192,
+    "test_worlds": 256,
+    "train_seed": 18101,
+    "validation_seed": 18102,
+    "test_seed": 18103,
+    "states": [
+      "intact",
+      "first link cut",
+      "second link cut",
+      "both cut"
+    ],
+    "history_trials": 8,
+    "query_trials": 8,
+    "horizons_seconds": [
+      0.2,
+      0.4,
+      0.8
+    ]
+  },
+  "split": "Independent physical worlds; same-world IID and rotated-query OOD evaluations remain paired. All histories stay within training layout distribution. OOD holds out global layout angles, but local spring-direction ranges can overlap training.",
+  "factual_training": "Encoder and decoder trained on all four physical states using only image-derived response targets. Validation visual MSE selects checkpoint. Afterwards both modules frozen.",
+  "edit_training": "Residual operator takes only factual intact memory and selected visible pair. Train single disconnect edits using paired simulator branches but image-derived outcomes; no post-cut history teacher. Actual links and absent pairs balanced in sampling. Loss is endpoint MSE plus response-effect MSE through frozen decoder. Neither query nor outcomes enter editor inputs.",
+  "controls": [
+    "unchanged memory",
+    "wrong actual link edited",
+    "shuffled original memory before correct edit",
+    "separately trained pair-conditioned reset from mean training memory",
+    "re-encode actual post-cut history (privileged reference)"
+  ],
+  "generalization": [
+    "unseen physical parameters and query configurations",
+    "held-out query rotations",
+    "two distinct edits composed without composition training",
+    "same edit twice",
+    "two edit orders",
+    "absent-pair edit"
+  ],
+  "primary_metrics": [
+    "physical endpoint RMSE after actual single cut",
+    "physical change-effect RMSE versus exact paired cut-minus-intact response",
+    "unaffected-pair response RMSE",
+    "factual full-memory versus shuffled-memory accuracy"
+  ],
+  "decision": "Report continuous results and world-bootstrap intervals. Support for grounded transferable single edits requires lower endpoint and effect error than no edit on both IID and OOD; lower endpoint error than wrong-pair and trained reset controls; and evidence factual predictions use history. Composition and repeat-edit behavior are separate claims. A failed factual model makes a negative edit result inconclusive about the broader research question.",
+  "statistics": "Three model seeds share held-out worlds. Bootstrap whole worlds after averaging per-world squared errors over seeds; intervals conditional on these training sets and fits, not a full retraining population.",
+  "test_policy": "Tune only on validation. Freeze recipe and checkpoint/source hashes before generating final test. Do not adjust recipe after inspecting final outcomes.",
+  "scope": "Synthetic feasibility experiment, supplied entity correspondence and command interface, linear physical family. No claim of autonomous causal discovery, real robotics validation, JEPA superiority, unique causal factors, or novelty.",
+  "selectivity_decision": "A separate preservation claim requires the upper paired 95% interval for learned/no-edit unaffected-pair endpoint RMSE ratio to be at most 1.10. Also report predicted change on the physically unaffected pair; do not treat general endpoint improvement as selectivity.",
+  "development_history": [
+    {
+      "recipe": "4000 factual steps, 2500 edit steps, seed0",
+      "selection": "Validation-only pilot. Extended factual training before any final test because validation error remained material relative to physical cut effects. Original checkpoint/logs preserved in results/development_4000."
+    }
+  ],
+  "training_recipe": {
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "factual_steps": 12000,
+    "editor_steps": 2500,
+    "batch_world_states": 64,
+    "factual_learning_rate": 0.0015,
+    "editor_learning_rate": 0.001,
+    "optimizer": "AdamW, weight_decay=1e-5; cosine learning rate to 10% initial",
+    "checkpoint_selection": "minimum validation visual MSE for factual; minimum balanced endpoint+effect validation loss for editors"
+  }
+}

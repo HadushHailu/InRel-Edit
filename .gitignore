@@ -1,0 +1,46 @@
+# Local paper, documentation, and unchanged research artifacts.
+/paper/
+/docs/
+/reference/
+
+# Generated datasets and model results; preserve empty clone directories.
+/data/*
+!/data/.gitkeep
+/results/*
+!/results/.gitkeep
+
+# Environments and caches.
+.venv/
+venv/
+.mplconfig/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+*.log
+.DS_Store
+.env
+.env.*
+
+# Keep the GitHub repository code-only.
+*.md
+*.rst
+*.pdf
+*.tex
+*.bib
+*.doc
+*.docx
+*.ppt
+*.pptx
+*.html
+*.txt
+!requirements.txt
+*.zip
+*.png
+*.jpg
+*.jpeg
+*.svg
+*.pt
+*.pth
+*.ckpt
+*.npz
+*.npy
