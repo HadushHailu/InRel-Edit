@@ -21,8 +21,9 @@ __pycache__/
 .env
 .env.*
 
-# Keep the GitHub repository code-only.
+# Keep research documents local; publish only the root README.
 *.md
+!/README.md
 *.rst
 *.pdf
 *.tex
