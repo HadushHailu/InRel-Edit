@@ -79,7 +79,7 @@ bash run_python.sh src/seal.py verify
 
 Use a separate checkout for a new experimental variant. Define its protocol and final-test policy before inspecting its final outcomes.
 
-## Reference results
+## Original reference results
 
 The original study reported the following error in predicting the **change caused by a physical disconnection**. Values are coordinate RMSE in image pixels, pooled over three fitted seeds and 256 held-out worlds; lower is better.
 
@@ -123,3 +123,29 @@ results/                  Generated models and results; ignored by Git
 ```
 
 Paper sources, research notes, and preserved reference artifacts may be kept locally in `paper/`, `docs/`, and `reference/`. Those directories are excluded from Git and are not present in a fresh clone. This README is the public project guide.
+
+## Connected-chain stiffness follow-up
+
+The harder experiment in [experiments/stiffness_chain](experiments/stiffness_chain) uses a three-object chain A–B–C plus an isolated fourth object. The latent operation **halves one selected spring’s stiffness**. It tests whether the change propagates to the third connected object while preserving the independent object’s predictions. The same encoder/editor/decoder architecture is used, with response horizons of 0.2, 0.6, and 1.2 seconds.
+
+Coordinate RMSE of the predicted intervention effect, unchanged memory → learned edit:
+
+| Measurement | New worlds | Rotated queries |
+|---|---:|---:|
+| Overall intervention effect | 0.0994 → 0.0423 | 0.1002 → 0.0534 |
+| Two-hop propagated effect | 0.0609 → 0.0393 | 0.0619 → 0.0473 |
+
+All three predeclared criteria passed: single-edit accuracy, two-hop propagation, and preservation of the independent body within a 10% error margin. These claims use paired 95% world-bootstrap intervals in both query protocols. Preservation does not mean exact invariance: the editor still produces nonzero changes on the physically unaffected object. Two-hop gains are concentrated at 1.2 seconds; earlier horizons are worse than no edit. Correct-edge and wrong-edge edits are statistically indistinguishable on the strict two-hop effect score, although the full-scene score clearly favors the requested edge. Thus the remote result does not establish edge-specific mechanism identification.
+
+The final recipe uses 4,096 training worlds, 192 validation worlds, 256 fresh paired final worlds, and three fitted seeds. A preserved 1,024-world development pilot exposed factual overfitting and unreliable two-hop editing; a single validation-only revision used a larger fresh training population while keeping architecture, loss, model seeds, and optimization budgets fixed. Because the training-data seed also changed, the comparison does not isolate sample count as the sole cause.
+
+Run this variant separately:
+
+```bash
+make -C experiments/stiffness_chain test
+make -C experiments/stiffness_chain reproduce
+```
+
+Its 49 tests cover chain propagation, path blocking, isolated-object invariance, stiffness halving, observation accuracy, model information flow, evaluation masks, and decision criteria. The reproduction pipeline writes its own data, checkpoints, protocol seal, final metrics, `decision.json`, and plots under the variant directory. Final-world generation occurs after freezing the recipe and checkpoints.
+
+The same supplied color correspondence, linear dynamics, force-linearity bias, and paired supervision limitations apply. This tests one fixed halving operation. Both-halved states appear in factual training; repeated halving is not evaluated because quarter-stiffness targets are absent. It does not establish unique causal latent variables, autonomous entity discovery, general physical reasoning, or real-robot transfer. Generated artifacts and the detailed local report remain excluded from Git.

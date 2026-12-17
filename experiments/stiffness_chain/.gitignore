@@ -1,0 +1,7 @@
+/data/*
+!/data/.gitkeep
+/results/*
+!/results/.gitkeep
+/.mplconfig/
+__pycache__/
+*.py[cod]

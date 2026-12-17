@@ -1,0 +1,101 @@
+{
+  "question": "Can a latent operation halve one spring stiffness in a connected three-body chain, propagate its effect to the third body across new configurations, and preserve an independent fourth body?",
+  "status": "Frozen before final test generation. Validation-only development complete.",
+  "system": "Four 2D anchored masses: a randomly color-assigned A-B-C chain plus isolated D. Two axial springs; linearized configuration-dependent dynamics. All trials reset displacement and velocity.",
+  "operation": "Multiply selected actual spring stiffness by 0.5. A selected absent pair is a physical no-op.",
+  "perception": "64x64 RGB Gaussian images with supplied four-color correspondence and fixed pixel-only centroid extraction. This is scaffolded perception, not entity discovery.",
+  "inputs": "History image-derived centers/displacements and actuator location/force; query image-derived centers/force; selected visible color pair for edit. No physical parameters, graph, true coordinates, or query observations enter the editor.",
+  "inductive_bias": "Same 32-dimensional history encoder, residual editor, and configuration-conditioned force-linear decoder as the original disjoint-cut experiment. No analytic dynamics decoder or specified latent physical-parameter coordinates.",
+  "data": {
+    "train_worlds": 4096,
+    "validation_worlds": 192,
+    "test_worlds": 256,
+    "train_seed": 29111,
+    "validation_seed": 29102,
+    "test_seed": 29103,
+    "states": [
+      "intact",
+      "first edge halved",
+      "second edge halved",
+      "both halved"
+    ],
+    "history_trials": 8,
+    "query_trials": 8,
+    "horizons_seconds": [
+      0.2,
+      0.6,
+      1.2
+    ]
+  },
+  "split": "Independent physical worlds. Paired IID/rotated-query final sets share histories and physics. Asymmetric template with random identity assignment, scale and jitter; training angles [-25,25] degrees and shifted query angles [45,70]. Local spring-direction ranges can overlap. Not arbitrary geometric generalization.",
+  "factual_training": "All four states train encoder and decoder using image-derived responses. Minimum validation visual MSE selects factual checkpoint, then encoder and decoder are frozen.",
+  "edit_training": "Only intact memory and selected pair enter the residual editor. Paired single-half/absent-pair supervision through frozen decoder: endpoint MSE plus change-effect MSE with equal weight. Real and absent pairs balanced. No post-edit history teacher. One edited memory reused for every query.",
+  "controls": [
+    "unchanged memory",
+    "wrong other actual edge",
+    "shuffled original memory then correct edit",
+    "separately trained selected-pair-conditioned reset from mean training memory",
+    "privileged re-encoded post-intervention history",
+    "cyclically permuted query body-center identities with fixed original body-force vector (geometry dependence diagnostic)"
+  ],
+  "primary_scopes": {
+    "all": "Every body and query.",
+    "chain": "All three connected bodies, on queries forcing the chain.",
+    "selected_pair": "Edited endpoints, on chain-forced queries.",
+    "remote": "The third connected body outside edited endpoints, on chain-forced queries.",
+    "two_hop": "The remote connected body, only when the force targets the outer endpoint of the edited edge.",
+    "isolated": "Independent fourth body, across every query."
+  },
+  "primary_metrics": [
+    "Physical endpoint RMSE",
+    "Change-effect RMSE relative to original frozen factual prediction and exact paired physical response difference",
+    "Two-hop physical effect magnitude and effect prediction error",
+    "Independent-body endpoint preservation and predicted leakage",
+    "Factual full/shuffled/mean-memory accuracy"
+  ],
+  "decision": {
+    "single_edit": "Require paired 95% RMSE ratio upper bound below 1 for learned versus no-edit endpoint and effect on all responses in BOTH IID and rotated evaluation; additionally endpoint better than wrong actual pair and trained reset, and factual full memory better than shuffled.",
+    "propagation": "Require learned/no-edit two-hop EFFECT RMSE ratio upper 95% bound below 1 in BOTH splits. Report endpoint and all remote-body results too.",
+    "preservation": "Require learned/no-edit isolated-body endpoint RMSE ratio upper 95% bound <=1.10 in BOTH splits. Report nonzero predicted leakage separately.",
+    "interpretation": "Report each criterion separately. A factual error comparable to or larger than intervention signals limits conclusions from failed edit transfer; failure does not refute the broader hypothesis."
+  },
+  "secondary": [
+    "Composition of distinct edge halvings, compared to true both-halved state and best single edit. Both-halved factual states are seen in factual training; composed editor inputs are unseen.",
+    "Difference between the two composition orders.",
+    "Absent-pair edit drift.",
+    "Wrong-geometry diagnostic measures dependence on supplied geometry; does not establish physical equivariance.",
+    "Per-horizon two-hop physical effect and prediction error at 0.2, 0.6, 1.2 seconds.",
+    "For wrong geometry, additionally compare edited-minus-factual predictions using the same wrong geometry to isolate the edit from the geometry mismatch."
+  ],
+  "excluded": "Repeated halving is not idempotent. No repeated-versus-single test without quarter-stiffness targets.",
+  "statistics": "Three model seeds share held-out worlds. Resample whole worlds after averaging squared errors over fitted seeds; 2000 bootstrap draws. Intervals conditional on this training set and three fits, not the population of all retrainings. Report per-seed values. No multiple-comparison-adjusted claim.",
+  "test_policy": "Develop only on train/validation. Freeze protocol, source, tests, train/validation data and checkpoint SHA256 before generating final worlds. No tuning after final outcomes.",
+  "scope": "Synthetic feasibility experiment. Supplied entity correspondence, paired mechanism supervision, reset linear dynamics, force-linearity bias. No claim of unique causal factors, autonomous relation discovery, JEPA superiority, real-robot validation, or general novelty.",
+  "loss_limitation": "Equal endpoint/effect weighting has unconstrained optimum target + half the factual baseline error. Report endpoint and effect separately; unchanged physical responses can still acquire prediction drift.",
+  "training_recipe": {
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "factual_steps": 12000,
+    "editor_steps": 2500,
+    "batch_world_states": 64,
+    "factual_learning_rate": 0.0015,
+    "editor_learning_rate": 0.001,
+    "optimizer": "AdamW weight_decay=1e-5; cosine learning-rate schedule to 10% initial",
+    "checkpoint_selection": "Minimum validation visual MSE for factual; minimum balanced endpoint+effect validation loss for editor and reset."
+  },
+  "development_history": [
+    {
+      "timestamp_utc": "2026-12-17T20:43:49Z",
+      "original_train_worlds": 1024,
+      "original_train_seed": 29101,
+      "revised_train_worlds": 4096,
+      "revised_train_seed": 29111,
+      "reason": "All three 12000-step factual pilots retained large training-validation gaps. Intact validation visual RMSEs were 0.3158001, 0.2673243, 0.2711574 px, while final-batch training RMSEs were approximately 0.045 px. A single larger fresh training pool is used to improve coverage of the connected physical family.",
+      "changes": "Training population size and training-data seed only; same validation worlds, model seeds, architecture, optimization steps, loss and scoring criteria. Fresh larger pool is not a nested subsample of pilot data.",
+      "limit": "One validation-only revision; no further tuning to pass final tests. All pilot fits and validation results will be retained. Final test seed untouched."
+    }
+  ]
+}
