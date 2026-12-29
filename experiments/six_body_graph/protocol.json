@@ -1,0 +1,386 @@
+{
+  "title": "InReL graph benchmark: targeted strength editing, topology transfer, and composition",
+  "status": "Frozen after all training and before final test world generation. See results/seal.json.",
+  "question": "Can a learned operation on persistent interaction memory predict a specified spring-strength change across new configurations and an unseen graph topology, including unseen scalar strengths and sequential edits?",
+  "scope": "State-observed synthetic feasibility study. No claim of learned visual perception, autonomous body correspondence, unique causal coordinates, general physical reasoning, novelty, JEPA superiority, or real-robot transfer.",
+  "system": {
+    "bodies": 6,
+    "connected_bodies": 5,
+    "isolated_bodies": 1,
+    "reset": "Every trial starts at zero displacement and velocity about newly observed anchors.",
+    "dynamics": "M u'' + gamma M u' + K u = F during a 0.2 second constant pulse, then F=0. Axial spring directions are fixed by the current anchors. A mass-normalized symmetric eigendecomposition computes the linear modal response.",
+    "simulator_only": "Graph connectivity, weights, masses, anchor stiffness and damping rate are excluded from neural inputs. Simulator use for labels and evaluator masks is disclosed.",
+    "mass_range": [
+      0.7,
+      1.6
+    ],
+    "anchor_stiffness_range": [
+      0.8,
+      2.2
+    ],
+    "base_spring_stiffness_range": [
+      2,
+      12
+    ],
+    "damping_rate_range": [
+      0.15,
+      0.7
+    ],
+    "damping_convention": "One scalar damping rate per world, proportional damping gamma M; this differs from independent viscous coefficients in the earlier chain benchmark.",
+    "force_magnitude_range": [
+      1.2,
+      2
+    ],
+    "force_duration_seconds": 0.2,
+    "response_scale": 20,
+    "response_units": "Scaled physical displacement units: 20 units per physical position unit. These are not pixels.",
+    "horizons_seconds": [
+      0.2,
+      0.4,
+      0.7,
+      1,
+      1.4,
+      2
+    ]
+  },
+  "topologies": {
+    "training": {
+      "path5": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          4
+        ]
+      ],
+      "T_tree": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          1,
+          4
+        ]
+      ],
+      "star5": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          2
+        ],
+        [
+          0,
+          3
+        ],
+        [
+          0,
+          4
+        ]
+      ],
+      "triangle_tail": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          4
+        ]
+      ]
+    },
+    "held_out": {
+      "cycle4_leaf": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          0
+        ],
+        [
+          0,
+          4
+        ]
+      ]
+    },
+    "identity": "Role 5 is isolated. A random role-to-body permutation is fixed within each world. Each trial independently rearranges observed body positions.",
+    "sampling": "Training-family worlds sample the four training templates uniformly. The final topology-transfer set uses cycle4_leaf exclusively.",
+    "holdout_interpretation": "cycle4_leaf and triangle_tail share five edges and degree multiset [3,2,2,2,1], while differing in cycle structure. The held-out topology is excluded from factual training, editor training, validation and checkpoint selection."
+  },
+  "observations": {
+    "description": "Exact float32 observed physical positions, per-body force commands, and completed displacement histories. No RGB renderer or additive observation noise.",
+    "correspondence": "Six persistent body identities are supplied; discovering entities is outside this experiment.",
+    "geometry": "Radius-0.85 hexagon slots receive fresh random body assignments per trial, coordinate jitter U(-0.035,0.035), independent x/y scaling U(0.75,1.1), and a full-circle uniform rotation.",
+    "actions": "Force direction is uniform over the full circle. Recipients are independently permuted in each block of six trials; every body receives four history probes and two future query probes.",
+    "learner_inputs": [
+      "h_pos",
+      "h_force",
+      "h_y",
+      "q_pos",
+      "q_force"
+    ],
+    "editor_inputs": [
+      "original history memory",
+      "selected unordered body pair",
+      "positive scalar multiplier alpha"
+    ],
+    "no_query_leakage": "The editor receives no query geometry, query force, future response, post-edit history, graph tensor or physical parameter. One edited memory is reused for all future queries."
+  },
+  "data": {
+    "train_worlds": 16384,
+    "train_seed": 39101,
+    "validation_worlds": 256,
+    "validation_seed": 39102,
+    "test_iid_worlds": 384,
+    "test_iid_seed": 39103,
+    "test_topology_worlds": 384,
+    "test_topology_seed": 39104,
+    "history_trials": 24,
+    "query_trials": 12,
+    "branch_count": 3,
+    "branches": [
+      "base",
+      "first selected edge with its sampled multiplier",
+      "second selected edge with its sampled multiplier"
+    ],
+    "branch_pairing": "Two distinct actual edges are sampled per world. Their multipliers are sampled independently. Positions and forces match exactly across all three physical branches.",
+    "training_multipliers": [
+      0.5,
+      0.75,
+      1.25,
+      1.5
+    ],
+    "marginal_single_branch_stiffness_range": [
+      1,
+      18
+    ],
+    "split_independence": "Training, validation, IID-test and topology-test populations use distinct seeds and world IDs. Multiple edit/strength conditions within a final population reuse the same worlds and queries and are paired, not additional independent worlds."
+  },
+  "models": {
+    "memory_dim": 96,
+    "history_encoder": "Mean-pooled reset-trial token MLP with width 192, followed by a 192-to-96 pooled representation and LayerNorm.",
+    "response_decoder": "Learned unstructured MLP with width 256, conditioned on memory, all body positions and actuator identity; outputs a two-column response map at each horizon.",
+    "force_bias": "The response is exactly linear in the force vector for a fixed actuator. Zero-force response is zero by construction. Nonlinear conditioning on memory and geometry does not remove this imposed force-linearity bias.",
+    "latent_editor": "Residual MLP with width 192, taking memory, unordered-pair selector and log(alpha). Output is memory + log(alpha) times a learned residual.",
+    "identity_bias": "alpha=1 is exactly identity by construction; this is not evidence of learned no-op behavior.",
+    "direct_effect_baseline": "A separate query-conditioned effect head uses the same frozen memory, positions, actuator, selected pair and multiplier to predict response change directly. It receives the same supervision and step budget. Parameter counts differ and must be reported. This is not a JEPA comparison.",
+    "parameter_counts": {
+      "encoder": 148512,
+      "decoder": 198032,
+      "latent_editor": 75552,
+      "direct_effect": 88272
+    }
+  },
+  "training_recipe": {
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "factual_steps": 40000,
+    "editor_steps": 12000,
+    "direct_effect_steps": 12000,
+    "short_factual_steps": 10000,
+    "short_editor_steps": 3000,
+    "batch_world_states": 64,
+    "validation_every_steps": 1000,
+    "factual_training": "All three observed mechanism states train encoder and decoder using observed response MSE.",
+    "factual_checkpoint_selection": "Minimum validation factual response MSE within each stage's permitted prefix. The short factual stage shares the long optimization trajectory; it is not an independently optimized short-schedule run.",
+    "short_comparison": "Fit a separate 3000-step editor against the selected short factual checkpoint. Fit the 12000-step editor against the selected long factual checkpoint. Report both factual and editor differences; the comparison changes both training stages.",
+    "freezing": "Freeze encoder and decoder before editor or direct-effect fitting. Only the respective editor/head parameters are optimized; preserve checkpoint hashes and verify frozen weights.",
+    "editor_loss": "Pure paired effect MSE: [D(T(m,pair,alpha),q,F)-D(m,q,F)] versus [y_after-y_before]. Equal weighting over all sampled bodies, coordinates, queries and horizons. No endpoint term.",
+    "direct_effect_loss": "Pure paired effect MSE against y_after-y_before. Endpoint predictions are the original frozen factual prediction plus the predicted direct effect.",
+    "endpoint_interpretation": "Endpoint errors are separately evaluated. Pure effect fitting does not correct all pre-existing factual baseline error.",
+    "editor_checkpoint_selection": "Minimum validation effect MSE at the four training multipliers, checked every 1000 steps. No held-out topology or final test outcome is used.",
+    "optimizer_details": {
+      "optimizer": "AdamW",
+      "learning_rate": 0.001,
+      "weight_decay": 1e-05,
+      "gradient_norm_clip": 5,
+      "schedule": "CosineAnnealingLR over the declared stage length, eta_min=0.0001; optimizer and schedule start fresh for each editor/direct stage.",
+      "factual_schedule_steps": 40000,
+      "short_editor_schedule_steps": 3000,
+      "long_editor_schedule_steps": 12000,
+      "direct_effect_schedule_steps": 12000
+    },
+    "budget_policy": "Complete the declared long budget; do not extend or change the recipe in response to final outcomes.",
+    "validation_checks": "Step 1, every 1000 steps, and the final step.",
+    "editor_sampling": "Sample source worlds uniformly; select either stored actual-edge branch with equal probability. With probability 0.25 replace its pair by an absent pair sampled uniformly from that source graph and replace the target effect by zero. Thus actual-edge targets receive 75% expected weight and absent-pair targets 25%. No graph/weights enter the network; metadata selects supervision and the user-visible pair command.",
+    "editor_validation_weighting": "Each stored actual-edge condition receives weight 0.375. The absent-pair condition receives weight 0.25 and uses the first lexicographically ordered absent pair per validation world. This checkpoint-selection approximation overrepresents low-numbered body identities; it is retained as a documented limitation of this run. Final absent-pair evaluation averages every absent pair within each world.",
+    "randomness": "Factual Torch/NumPy seed is the model seed. Editor and direct-effect stages initialize Torch/NumPy with model seed+1000. The NumPy sample schedule is shared between the two long-stage methods; neural parameter counts and initial draws differ."
+  },
+  "controls": {
+    "no_edit": "Use the original memory with the frozen decoder.",
+    "wrong_edge": "Apply the intended multiplier to the other sampled actual edge and score against the original requested target. Do not simply reverse branch predictions: branch multipliers can differ.",
+    "wrong_strength": "Retain the intended pair and replace alpha by 1.5 when intended alpha<1, otherwise by 0.5. Keep source memory, query and requested target fixed.",
+    "shuffled_history": "Use another world's complete memory with the original query and command. Factual history-use and edited-memory diagnostics are reported separately.",
+    "shuffled_effect_only": "Secondary diagnostic: keep the source factual endpoint fixed and add the edit-induced change computed from another world's memory: D(m_source,q,F) + [D(T(m_shuffled,pair,alpha),q,F)-D(m_shuffled,q,F)]. This separates dependence of the predicted edit effect on individual history memory from a mere change in the factual baseline. Retain the original shuffled-memory control. The diagnostic reuses existing predictions, does not change training or checkpoint selection, and is not a primary gate.",
+    "direct_effect": "Query-conditioned response-change predictor added to the original factual prediction.",
+    "post_edit_history": "Privileged single-edit reference: regenerate all 24 completed history probes under the requested edited spring strength, encode that actual post-intervention history with the frozen encoder, and decode the original future queries with the frozen decoder. Apply to seen and unseen single-strength conditions (two selected edges times four factors). No post-edit history enters editor training or editor inputs. This diagnoses frozen-representation accuracy and is not a fair information-matched competitor.",
+    "physical_edge_discriminability": "Compare exact physical consequences of editing the intended versus other edge with the same multiplier under the same probes. Report target separation separately from learned control differences.",
+    "nearest_trained_strength": "Replace only alpha by the nearest of [0.5,0.75,1.25,1.5]; ties choose the smaller multiplier. Score against the original unseen-strength target. This tests an explicit quantized-command alternative."
+  },
+  "evaluation_conditions": {
+    "seen_strengths": [
+      0.5,
+      0.75,
+      1.25,
+      1.5
+    ],
+    "unseen_single_strengths": [
+      0.625,
+      0.875,
+      1.125,
+      1.375
+    ],
+    "strength_interpretation": "The command is scalar-valued, but training uses four discrete strengths. Unseen strengths test interpolation within that scalar interval, not training on a continuous strength distribution.",
+    "same_edge_in_range_composition": {
+      "sequence": [
+        0.75,
+        0.75
+      ],
+      "product": 0.5625,
+      "interpretation": "The one-step product is untrained but inside the training multiplier interval; resulting marginal stiffness is within factual single-branch support. Sequential editor inputs remain unseen."
+    },
+    "same_edge_extrapolative_composition": {
+      "sequence": [
+        0.5,
+        0.5
+      ],
+      "product": 0.25,
+      "interpretation": "Tests composition together with multiplier extrapolation. Base k=2..12 yields quarter stiffness 0.5..3, partly below factual single-branch support 1..18. Do not interpret a failure as pure composition failure."
+    },
+    "distinct_edge_composition": {
+      "multipliers": [
+        0.5,
+        0.5
+      ],
+      "interpretation": "Halve each of the two selected edges once, in both orders. Compare to the exact joint physical target; single-edit factual branches do not contain this paired combination."
+    },
+    "composition_comparators": [
+      "unchanged memory against the same composed physical target",
+      "one-step latent edit at the product multiplier for same-edge composition",
+      "single partial edits against the composed physical target",
+      "exact physically composed response"
+    ],
+    "composition_reporting": "Report physical endpoint/effect accuracy, sequential-versus-one-step agreement, and distinct-edge order drift. Agreement between two wrong predictions alone is not success.",
+    "absent_pairs": "Absent-pair commands are trained with 25% expected sampling weight, uniformly among absent pairs. Final evaluation averages every absent pair within each world at alpha=0.5 and reports drift separately. Validation uses only the first absent pair, a disclosed selection limitation. Identity at alpha=1 is architecturally imposed and is not evidence of learned no-op behavior.",
+    "trajectory": "Report every horizon separately. Aggregating unweighted squared error over six horizons can emphasize larger late effects; aggregate success does not establish trajectory-wide accuracy.",
+    "post_history_reference": "For each evaluated single-edit condition, simulator-only history targets reuse h_pos/h_force as target-query inputs, preserving the same reset probes. Cache these physical histories across model seeds/budgets. No additional composition post-history reference is required."
+  },
+  "metrics": {
+    "units": "Scaled displacement units; not pixels.",
+    "endpoint": "Predicted edited response minus exact edited physical response.",
+    "effect": "Edited prediction minus the original source-world factual prediction, compared with exact edited-minus-base physical response.",
+    "main_scope": "All bodies, all queries, all six horizons and both coordinates.",
+    "selected_scope": "Selected-edge endpoints, with explicitly documented actuator restrictions.",
+    "remote_scope": "Connected bodies outside the selected pair, on queries forcing a connected body.",
+    "distant_scope": "A structurally defined remote subset at graph distance at least two from the forced body; graph labels select scores only.",
+    "isolated_scope": "The isolated body across all queries, including force on itself.",
+    "leakage": "RMS predicted edited-minus-original response on the isolated body; its true physical intervention effect is zero.",
+    "temporal_reporting": "Per-horizon physical effect magnitude, absolute effect error and learned/no-edit effect ratio. Tiny physical denominators must remain visible.",
+    "empty_scopes": "Preserve per-world errors. If a scope has no eligible entries, record it as missing and report counts; paired ratios use identical eligible worlds for numerator and denominator. Never fill an empty scope with zero.",
+    "no_outcome_filter": "No response magnitude or observed performance may determine sample inclusion or masks."
+  },
+  "decision": {
+    "iid_single_edit": "On IID seen-strength conditions, require upper paired 95% RMSE ratio below 1 for learned/no-edit endpoint and effect, learned/wrong-edge effect at the same intended multiplier, and factual full/shuffled-memory error.",
+    "topology_transfer": "Apply the same comparisons to held-out-topology seen-strength conditions and report this claim separately from IID support.",
+    "strength_interpolation": "Apply the same endpoint/effect and wrong-edge comparisons to predeclared unseen strengths, separately for IID and held-out topology. Report correct-versus-wrong-strength and nearby training-strength controls where implemented.",
+    "direct_effect_comparison": "Report learned latent-edit versus direct-effect errors with paired intervals. Feasible latent editing does not require superiority to this baseline; a claimed advantage does.",
+    "individual_memory_dependence": "Report correct-versus-shuffled-effect-only endpoint and effect errors separately as secondary diagnostics. This control holds the source factual prediction fixed and swaps only the memory underlying the edit-induced response change. A benefit supports memory-conditioned edit behavior within this benchmark, not unique identification of physical mechanisms. No new primary gate or training change is introduced.",
+    "selectivity": "Isolated-body endpoint learned/no-edit upper paired 95% ratio <=1.10 supports noninferiority under that margin. Report absolute leakage regardless of the ratio; noninferiority is not exact invariance.",
+    "composition": "Report each sequence separately against no edit and exact physical targets, and compare same-edge sequences to the one-step product edit. Report direct-product physical accuracy as well as agreement. No blanket algebraic-consistency claim from a single pooled score.",
+    "longer_training": "Report paired short-versus-long factual and edit metrics using the same final worlds. The requested long budget is not itself evidence of better learning.",
+    "overall": "No single all-pass boolean is required. Keep IID editing, topology transfer, strength interpolation, preservation, trajectory accuracy, composition and baseline comparisons distinct."
+  },
+  "statistics": {
+    "bootstrap_draws": 2000,
+    "unit": "Resample complete worlds after averaging squared errors across fitted model seeds. Use common draws for paired comparisons.",
+    "intervals": "Conditional on the sampled training population and three fitted seeds; not uncertainty over all possible retrainings.",
+    "seeds": "Show per-seed RMSE and ratio values, not only pooled results.",
+    "multiple_comparisons": "No multiple-comparison-adjusted broad discovery claim. Report predeclared comparisons and secondary diagnostics transparently."
+  },
+  "test_policy": {
+    "before_seal": "Use only training, validation and synthetic unit fixtures. Never generate or inspect final seeds 39103 or 39104 before sealing.",
+    "seal": "Freeze protocol, all source and tests, runtime/reproduction entry points, train/validation data and all selected short/long factual/editor/direct checkpoints with SHA256 hashes.",
+    "after_seal": "Generate final worlds once, record data hashes, verify sealed inputs before and after evaluation, and make no model/recipe changes based on final outcomes.",
+    "secondary_targets": "Compute predeclared strength and composition targets on those same final worlds using evaluator-only physics; they do not enter training.",
+    "development_history": "Record any pre-seal protocol change, reason and retained development results. No silent replacement of earlier runs."
+  },
+  "limitations": [
+    "Exact observed state and supplied body correspondence replace the earlier RGB-centroid front end; this is a harder dynamics/control benchmark, not a harder visual-perception benchmark.",
+    "Linear axial mechanics, proportional damping and exact per-actuator force linearity remain strong restrictions.",
+    "Training graph templates and the one held-out graph family are small and fixed; generalization to arbitrary graphs, body counts or physical mechanisms is untested.",
+    "Four strength values train a scalar-conditioned editor; finite interpolation tests do not prove arbitrary continuous parameter control.",
+    "Quarter-strength composition partly extrapolates beyond factual support; distinguish it from the in-range composition test.",
+    "Targeted effects can remain observationally ambiguous under particular probes. Physical target-separation diagnostics qualify identification claims.",
+    "No direct JEPA baseline, causal-coordinate identifiability theorem, autonomous relation discovery or real-robot validation.",
+    "Editor checkpoint selection evaluates only the first lexicographic absent pair per validation world; final no-op evaluation averages all absent pairs. The limited validation subset is identity-biased."
+  ],
+  "development_record": [
+    {
+      "phase": "before final data",
+      "change": "Added privileged post-edit history and matched-baseline shuffled-edit controls during factual training.",
+      "reason": "Separate edit limitations from factual representation limitations and isolate individual-memory use in the edit.",
+      "training_change": false,
+      "final_worlds_seen": false
+    },
+    {
+      "phase": "before final data",
+      "change": "Expanded no-op evaluation to every absent pair; added single-partial composition controls and explicit final-data hash verification following independent audit.",
+      "training_change": false,
+      "final_worlds_seen": false
+    },
+    {
+      "phase": "before final data",
+      "change": "Ensure prepare creates ignored data/results directories in a fresh checkout.",
+      "reason": "Reproduction fix only; existing generated arrays and all model optimization remain unchanged.",
+      "training_change": false,
+      "final_worlds_seen": false
+    }
+  ],
+  "frozen_at_utc": "2026-12-17T21:25:02.999218+00:00"
+}

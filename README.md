@@ -4,6 +4,12 @@
 
 InReL-Edit studies whether a learned operation on persistent memory can reproduce the effects of a physical change across different configurations. It is part of **InReL — Interventional Representation Learning**.
 
+## Six-body graph experiment
+
+The newer experiment in [`experiments/six_body_graph/`](experiments/six_body_graph/) tests a harder question: can an edit to 96-dimensional interaction memory predict the effect of changing one spring in a six-body network, including a held-out graph family and unseen edit strengths? It trains on 16,384 simulated worlds for 40,000 factual and 12,000 editor updates per seed, with three seeds. The final held-out tests show modest aggregate gains over no edit: intervention-effect MSE ratios range from 0.923 to 0.944 across four conditions. A direct query-conditioned predictor is slightly better in three conditions, and the latent edit is slightly worse than no edit on distant-body effects. This supports limited transfer of response information, not a general relational mechanism. The experiment is state-observed and uses linear physics; it does not test visual object discovery or robot transfer.
+
+The graph experiment has its own requirements, protocol, tests, and reproduction commands in its README. Generated datasets and checkpoints are excluded from Git.
+
 In this controlled simulation, the model observes interactions with four bodies connected by two hidden springs. It learns a memory of their responses, then learns to edit that memory to represent disconnecting a selected pair. A frozen predictor uses the edited memory, current geometry, and a new force command to predict the resulting motion.
 
 ## Model
